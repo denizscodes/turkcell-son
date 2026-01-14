@@ -1,29 +1,56 @@
 import { Users, Activity, AlertTriangle, Zap, Wifi, CreditCard, Clock } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatCard } from '@/components/dashboard/StatCard';
-import { EventsFeed } from '@/components/dashboard/EventsFeed';
-import { UserStateTable } from '@/components/dashboard/UserStateTable';
 import { RulesPanel } from '@/components/dashboard/RulesPanel';
-import { DecisionsLog } from '@/components/dashboard/DecisionsLog';
-import { ActionsOverview } from '@/components/dashboard/ActionsOverview';
-import { events, userStates, rules, actions } from '@/data/mockData';
+import { SimulationControls } from '@/components/dashboard/SimulationControls';
+import { LiveEventsFeed } from '@/components/dashboard/LiveEventsFeed';
+import { LiveUserStateTable } from '@/components/dashboard/LiveUserStateTable';
+import { LiveDecisionsLog } from '@/components/dashboard/LiveDecisionsLog';
+import { LiveActionsOverview } from '@/components/dashboard/LiveActionsOverview';
+import { useRealtimeData } from '@/hooks/useRealtimeData';
 
 const Index = () => {
-  // Calculate stats
+  const {
+    events,
+    userStates,
+    rules,
+    decisions,
+    actions,
+    loading,
+    isSimulating,
+    startSimulation,
+    stopSimulation,
+    simulateEvent,
+    refetch,
+  } = useRealtimeData();
+
+  // Calculate stats from live data
   const highRiskUsers = userStates.filter(s => s.risk_level === 'HIGH').length;
-  const totalEvents = events.length;
-  const totalDataUsage = events
-    .filter(e => e.event_type === 'USAGE')
-    .reduce((sum, e) => sum + e.value, 0);
-  const totalSpend = events
-    .filter(e => e.event_type === 'PAYMENT')
-    .reduce((sum, e) => sum + e.value, 0);
+  const totalDataUsage = userStates.reduce((sum, s) => sum + Number(s.internet_today_gb), 0);
+  const totalSpend = userStates.reduce((sum, s) => sum + Number(s.spend_today_try), 0);
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       
       <main className="container mx-auto px-6 py-6">
+        {/* Simulation Controls */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-xl font-semibold text-foreground">Dashboard</h2>
+            <p className="text-sm text-muted-foreground">
+              Gerçek zamanlı event simülasyonu ve karar motoru izleme
+            </p>
+          </div>
+          <SimulationControls
+            isSimulating={isSimulating}
+            onStart={startSimulation}
+            onStop={stopSimulation}
+            onSingleEvent={simulateEvent}
+            onRefresh={refetch}
+          />
+        </div>
+
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard
@@ -35,10 +62,10 @@ const Index = () => {
           />
           <StatCard
             title="Events Today"
-            value={totalEvents}
+            value={events.length}
             subtitle="All services"
             icon={Activity}
-            trend={{ value: 12, label: 'vs yesterday' }}
+            trend={events.length > 0 ? { value: 12, label: 'live' } : undefined}
           />
           <StatCard
             title="Data Usage"
@@ -48,10 +75,10 @@ const Index = () => {
           />
           <StatCard
             title="Total Spend"
-            value={`₺${totalSpend.toLocaleString()}`}
+            value={`₺${totalSpend.toLocaleString('tr-TR', { maximumFractionDigits: 0 })}`}
             subtitle="Paycell transactions"
             icon={CreditCard}
-            variant="warning"
+            variant={totalSpend > 1000 ? 'warning' : 'default'}
           />
         </div>
 
@@ -71,9 +98,9 @@ const Index = () => {
             variant={actions.length > 3 ? 'warning' : 'default'}
           />
           <StatCard
-            title="Avg Response"
-            value="1.2s"
-            subtitle="Rule evaluation time"
+            title="Decisions Made"
+            value={decisions.length}
+            subtitle="Rule evaluations"
             icon={Clock}
             variant="success"
           />
@@ -83,12 +110,12 @@ const Index = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           {/* Left Column - Events Feed */}
           <div className="lg:col-span-1">
-            <EventsFeed />
+            <LiveEventsFeed events={events} loading={loading} />
           </div>
           
           {/* Right Column - User States */}
           <div className="lg:col-span-2">
-            <UserStateTable />
+            <LiveUserStateTable userStates={userStates} loading={loading} />
           </div>
         </div>
 
@@ -101,12 +128,12 @@ const Index = () => {
           
           {/* Decisions Log */}
           <div className="lg:col-span-1">
-            <DecisionsLog />
+            <LiveDecisionsLog decisions={decisions} loading={loading} />
           </div>
           
           {/* Actions Overview */}
           <div className="lg:col-span-1">
-            <ActionsOverview />
+            <LiveActionsOverview actions={actions} loading={loading} />
           </div>
         </div>
       </main>
@@ -116,7 +143,16 @@ const Index = () => {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Turkcell Decision Engine v1.0</span>
-            <span>Last sync: {new Date().toLocaleTimeString('tr-TR')}</span>
+            <span>
+              {isSimulating ? (
+                <span className="text-success flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-success pulse-live" />
+                  Simülasyon aktif
+                </span>
+              ) : (
+                `Last sync: ${new Date().toLocaleTimeString('tr-TR')}`
+              )}
+            </span>
           </div>
         </div>
       </footer>

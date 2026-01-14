@@ -14,7 +14,165 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      actions: {
+        Row: {
+          action_id: string
+          action_type: string
+          created_at: string
+          id: string
+          message: string | null
+          user_id: string
+        }
+        Insert: {
+          action_id: string
+          action_type: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          user_id: string
+        }
+        Update: {
+          action_id?: string
+          action_type?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      decisions: {
+        Row: {
+          decision_id: string
+          id: string
+          selected_action: string
+          suppressed_actions: string | null
+          timestamp: string
+          triggered_rules: string
+          user_id: string
+        }
+        Insert: {
+          decision_id: string
+          id?: string
+          selected_action: string
+          suppressed_actions?: string | null
+          timestamp?: string
+          triggered_rules: string
+          user_id: string
+        }
+        Update: {
+          decision_id?: string
+          id?: string
+          selected_action?: string
+          suppressed_actions?: string | null
+          timestamp?: string
+          triggered_rules?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_type: string
+          id: string
+          service: string
+          timestamp: string
+          unit: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_type: string
+          id?: string
+          service: string
+          timestamp?: string
+          unit: string
+          user_id: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_type?: string
+          id?: string
+          service?: string
+          timestamp?: string
+          unit?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: []
+      }
+      rules: {
+        Row: {
+          action: string
+          condition: string
+          created_at: string
+          id: string
+          is_active: boolean
+          priority: number
+          rule_id: string
+        }
+        Insert: {
+          action: string
+          condition: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          priority: number
+          rule_id: string
+        }
+        Update: {
+          action?: string
+          condition?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          priority?: number
+          rule_id?: string
+        }
+        Relationships: []
+      }
+      user_states: {
+        Row: {
+          city: string
+          content_minutes_today: number
+          id: string
+          internet_today_gb: number
+          name: string
+          risk_level: string
+          spend_today_try: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          city: string
+          content_minutes_today?: number
+          id?: string
+          internet_today_gb?: number
+          name: string
+          risk_level?: string
+          spend_today_try?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          city?: string
+          content_minutes_today?: number
+          id?: string
+          internet_today_gb?: number
+          name?: string
+          risk_level?: string
+          spend_today_try?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
