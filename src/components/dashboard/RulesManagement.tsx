@@ -1,9 +1,16 @@
 import { useState } from 'react';
-import { Code2, Plus, Power, Trash2, Edit2, Check, X } from 'lucide-react';
+import { Code2, Plus, Trash2, Edit2, Check, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -16,11 +23,99 @@ interface RulesManagementProps {
   onRuleChange: () => void;
 }
 
+// Available variables for rule conditions
+const VARIABLES = [
+  { value: 'internet_today_gb', label: 'İnternet (GB)', unit: 'GB' },
+  { value: 'spend_today_try', label: 'Harcama (₺)', unit: '₺' },
+  { value: 'content_minutes_today', label: 'İçerik (dk)', unit: 'dk' },
+];
+
+// Available operators
+const OPERATORS = [
+  { value: '>', label: '>' },
+  { value: '<', label: '<' },
+  { value: '>=', label: '>=' },
+  { value: '<=', label: '<=' },
+  { value: '==', label: '==' },
+  { value: 'BETWEEN', label: 'BETWEEN' },
+];
+
+// Available actions
+const ACTIONS = [
+  { value: 'DATA_USAGE_WARNING', label: 'Veri Kullanım Uyarısı' },
+  { value: 'DATA_USAGE_NUDGE', label: 'Veri Kullanım Bildirimi' },
+  { value: 'SPEND_ALERT', label: 'Harcama Uyarısı' },
+  { value: 'SPEND_NUDGE', label: 'Harcama Bildirimi' },
+  { value: 'CONTENT_COOLDOWN_SUGGESTION', label: 'İçerik Mola Önerisi' },
+  { value: 'CRITICAL_ALERT', label: 'Kritik Uyarı' },
+  { value: 'DATA_LIMIT_WARNING', label: 'Veri Limit Uyarısı' },
+  { value: 'CUSTOM_ALERT', label: 'Özel Uyarı' },
+];
+
+interface RuleFormState {
+  rule_id: string;
+  variable: string;
+  operator: string;
+  value1: string;
+  value2: string;
+  action: string;
+  priority: number;
+}
+
+const buildCondition = (form: RuleFormState): string => {
+  if (form.operator === 'BETWEEN') {
+    return `${form.variable} BETWEEN ${form.value1} AND ${form.value2}`;
+  }
+  return `${form.variable} ${form.operator} ${form.value1}`;
+};
+
+const parseCondition = (condition: string): Partial<RuleFormState> => {
+  // Try BETWEEN pattern first
+  const betweenMatch = condition.match(/(\w+)\s+BETWEEN\s+([\d.]+)\s+AND\s+([\d.]+)/i);
+  if (betweenMatch) {
+    return {
+      variable: betweenMatch[1],
+      operator: 'BETWEEN',
+      value1: betweenMatch[2],
+      value2: betweenMatch[3],
+    };
+  }
+  
+  // Try simple comparison
+  const simpleMatch = condition.match(/(\w+)\s*(>=|<=|==|>|<)\s*([\d.]+)/);
+  if (simpleMatch) {
+    return {
+      variable: simpleMatch[1],
+      operator: simpleMatch[2],
+      value1: simpleMatch[3],
+      value2: '',
+    };
+  }
+  
+  return { variable: '', operator: '>', value1: '', value2: '' };
+};
+
 export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) => {
   const [editingRule, setEditingRule] = useState<string | null>(null);
-  const [newRule, setNewRule] = useState({ rule_id: '', condition: '', action: '', priority: 5 });
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editForm, setEditForm] = useState<Partial<Rule>>({});
+  const [newRule, setNewRule] = useState<RuleFormState>({
+    rule_id: '',
+    variable: 'internet_today_gb',
+    operator: '>',
+    value1: '',
+    value2: '',
+    action: 'DATA_USAGE_WARNING',
+    priority: 5,
+  });
+  const [editForm, setEditForm] = useState<RuleFormState>({
+    rule_id: '',
+    variable: '',
+    operator: '>',
+    value1: '',
+    value2: '',
+    action: '',
+    priority: 5,
+  });
 
   const sortedRules = [...rules].sort((a, b) => a.priority - b.priority);
 
@@ -45,14 +140,16 @@ export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) =
   };
 
   const handleAddRule = async () => {
-    if (!newRule.rule_id || !newRule.condition || !newRule.action) {
+    if (!newRule.rule_id || !newRule.value1) {
       toast.error('Tüm alanları doldurun');
       return;
     }
 
+    const condition = buildCondition(newRule);
+
     const { error } = await supabase.from('rules').insert({
       rule_id: newRule.rule_id,
-      condition: newRule.condition,
+      condition,
       action: newRule.action,
       priority: newRule.priority,
       is_active: true,
@@ -62,26 +159,41 @@ export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) =
       toast.error('Kural eklenemedi: ' + error.message);
     } else {
       toast.success('Kural eklendi');
-      setNewRule({ rule_id: '', condition: '', action: '', priority: 5 });
+      setNewRule({
+        rule_id: '',
+        variable: 'internet_today_gb',
+        operator: '>',
+        value1: '',
+        value2: '',
+        action: 'DATA_USAGE_WARNING',
+        priority: 5,
+      });
       setShowAddForm(false);
       onRuleChange();
     }
   };
 
   const handleStartEdit = (rule: Rule) => {
+    const parsed = parseCondition(rule.condition);
     setEditingRule(rule.id);
     setEditForm({
-      condition: rule.condition,
+      rule_id: rule.rule_id,
+      variable: parsed.variable || 'internet_today_gb',
+      operator: parsed.operator || '>',
+      value1: parsed.value1 || '',
+      value2: parsed.value2 || '',
       action: rule.action,
       priority: rule.priority,
     });
   };
 
   const handleSaveEdit = async (rule: Rule) => {
+    const condition = buildCondition(editForm);
+    
     const { error } = await supabase
       .from('rules')
       .update({
-        condition: editForm.condition,
+        condition,
         action: editForm.action,
         priority: editForm.priority,
       })
@@ -107,6 +219,117 @@ export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) =
     }
   };
 
+  const RuleFormFields = ({ 
+    form, 
+    setForm, 
+    showRuleId = true 
+  }: { 
+    form: RuleFormState; 
+    setForm: (f: RuleFormState) => void;
+    showRuleId?: boolean;
+  }) => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        {showRuleId && (
+          <Input
+            placeholder="Kural ID (örn: R-07)"
+            value={form.rule_id}
+            onChange={(e) => setForm({ ...form, rule_id: e.target.value })}
+            className="font-mono text-sm"
+          />
+        )}
+        <Input
+          type="number"
+          placeholder="Öncelik"
+          value={form.priority}
+          onChange={(e) => setForm({ ...form, priority: parseInt(e.target.value) || 5 })}
+          min={1}
+          max={10}
+          className={showRuleId ? '' : 'col-span-2'}
+        />
+      </div>
+      
+      {/* Condition Builder */}
+      <div className="p-3 rounded-lg bg-background/50 border border-border/50 space-y-3">
+        <p className="text-xs text-muted-foreground font-medium">Koşul</p>
+        <div className="flex gap-2 items-center flex-wrap">
+          <Select
+            value={form.variable}
+            onValueChange={(v) => setForm({ ...form, variable: v })}
+          >
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="Değişken" />
+            </SelectTrigger>
+            <SelectContent>
+              {VARIABLES.map((v) => (
+                <SelectItem key={v.value} value={v.value}>
+                  {v.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={form.operator}
+            onValueChange={(v) => setForm({ ...form, operator: v })}
+          >
+            <SelectTrigger className="w-[100px]">
+              <SelectValue placeholder="Operatör" />
+            </SelectTrigger>
+            <SelectContent>
+              {OPERATORS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Input
+            type="number"
+            placeholder="Değer"
+            value={form.value1}
+            onChange={(e) => setForm({ ...form, value1: e.target.value })}
+            className="w-[80px]"
+          />
+
+          {form.operator === 'BETWEEN' && (
+            <>
+              <span className="text-muted-foreground text-sm">VE</span>
+              <Input
+                type="number"
+                placeholder="Değer 2"
+                value={form.value2}
+                onChange={(e) => setForm({ ...form, value2: e.target.value })}
+                className="w-[80px]"
+              />
+            </>
+          )}
+        </div>
+        <code className="block text-xs font-mono text-muted-foreground">
+          {buildCondition(form) || 'Koşul önizleme...'}
+        </code>
+      </div>
+
+      {/* Action Select */}
+      <Select
+        value={form.action}
+        onValueChange={(v) => setForm({ ...form, action: v })}
+      >
+        <SelectTrigger>
+          <SelectValue placeholder="Aksiyon seç" />
+        </SelectTrigger>
+        <SelectContent>
+          {ACTIONS.map((a) => (
+            <SelectItem key={a.value} value={a.value}>
+              {a.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
   return (
     <div className="rounded-xl border bg-card p-5">
       <div className="flex items-center justify-between mb-4">
@@ -128,33 +351,7 @@ export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) =
       {/* Add New Rule Form */}
       {showAddForm && (
         <div className="mb-4 p-4 rounded-lg bg-muted/30 border border-border space-y-3 slide-in">
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              placeholder="Kural ID (örn: R-07)"
-              value={newRule.rule_id}
-              onChange={(e) => setNewRule({ ...newRule, rule_id: e.target.value })}
-              className="font-mono text-sm"
-            />
-            <Input
-              type="number"
-              placeholder="Öncelik"
-              value={newRule.priority}
-              onChange={(e) => setNewRule({ ...newRule, priority: parseInt(e.target.value) || 5 })}
-              min={1}
-              max={10}
-            />
-          </div>
-          <Input
-            placeholder="Koşul (örn: internet_today_gb > 20)"
-            value={newRule.condition}
-            onChange={(e) => setNewRule({ ...newRule, condition: e.target.value })}
-            className="font-mono text-sm"
-          />
-          <Input
-            placeholder="Aksiyon (örn: DATA_LIMIT_WARNING)"
-            value={newRule.action}
-            onChange={(e) => setNewRule({ ...newRule, action: e.target.value })}
-          />
+          <RuleFormFields form={newRule} setForm={setNewRule} showRuleId={true} />
           <div className="flex gap-2">
             <Button size="sm" onClick={handleAddRule} className="gap-1">
               <Check className="h-4 w-4" />
@@ -181,27 +378,8 @@ export const RulesManagement = ({ rules, onRuleChange }: RulesManagementProps) =
             )}
           >
             {editingRule === rule.id ? (
-              <div className="space-y-2">
-                <div className="flex gap-2">
-                  <Input
-                    type="number"
-                    value={editForm.priority}
-                    onChange={(e) => setEditForm({ ...editForm, priority: parseInt(e.target.value) || 5 })}
-                    className="w-20"
-                    min={1}
-                    max={10}
-                  />
-                  <Input
-                    value={editForm.action}
-                    onChange={(e) => setEditForm({ ...editForm, action: e.target.value })}
-                    className="flex-1"
-                  />
-                </div>
-                <Input
-                  value={editForm.condition}
-                  onChange={(e) => setEditForm({ ...editForm, condition: e.target.value })}
-                  className="font-mono text-sm"
-                />
+              <div className="space-y-3">
+                <RuleFormFields form={editForm} setForm={setEditForm} showRuleId={false} />
                 <div className="flex gap-2">
                   <Button size="sm" onClick={() => handleSaveEdit(rule)}>
                     <Check className="h-4 w-4" />

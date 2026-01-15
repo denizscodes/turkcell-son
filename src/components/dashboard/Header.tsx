@@ -1,5 +1,6 @@
 import { Activity, Bell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export const Header = () => {
   return (
@@ -22,11 +23,13 @@ export const Header = () => {
             </div>
           </div>
           
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/20 border border-success/30">
               <span className="h-2 w-2 rounded-full bg-success pulse-live" />
               <span className="text-sm font-medium text-success">Live</span>
             </div>
+            
+            <ThemeToggle />
             
             <button className="relative p-2 rounded-lg hover:bg-muted transition-colors">
               <Bell className="h-5 w-5 text-muted-foreground" />
