@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 import type { Database } from '@/integrations/supabase/types';
 
 type Event = Database['public']['Tables']['events']['Row'];
@@ -52,6 +53,54 @@ export const useRealtimeData = () => {
       console.error('Failed to simulate event:', err);
     }
   }, []);
+
+  // Simulate multiple events
+  const simulateBulkEvents = useCallback(async (count: number) => {
+    toast.info(`${count} event oluşturuluyor...`);
+    
+    for (let i = 0; i < count; i++) {
+      await simulateEvent();
+      // Small delay to avoid overwhelming the server
+      if (i < count - 1) {
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+    }
+    
+    toast.success(`${count} event oluşturuldu`);
+  }, [simulateEvent]);
+
+  // Clear all events, decisions, and actions
+  const clearAllEvents = useCallback(async () => {
+    try {
+      // Delete in order due to potential dependencies
+      await supabase.from('actions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      await supabase.from('decisions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      await supabase.from('events').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      
+      // Reset user states to initial values
+      const resetPromises = userStates.map(user => 
+        supabase.from('user_states').update({
+          internet_today_gb: 0,
+          spend_today_try: 0,
+          content_minutes_today: 0,
+          risk_level: 'LOW',
+        }).eq('user_id', user.user_id)
+      );
+      
+      await Promise.all(resetPromises);
+      
+      // Clear local state
+      setEvents([]);
+      setDecisions([]);
+      setActions([]);
+      
+      toast.success('Tüm veriler temizlendi');
+      fetchData();
+    } catch (err) {
+      console.error('Clear failed:', err);
+      toast.error('Veriler temizlenemedi');
+    }
+  }, [userStates, fetchData]);
 
   // Start continuous simulation
   const startSimulation = useCallback(() => {
@@ -160,6 +209,8 @@ export const useRealtimeData = () => {
     startSimulation,
     stopSimulation,
     simulateEvent,
+    simulateBulkEvents,
+    clearAllEvents,
     refetch: fetchData,
   };
 };

@@ -22,6 +22,8 @@ const Index = () => {
     startSimulation,
     stopSimulation,
     simulateEvent,
+    simulateBulkEvents,
+    clearAllEvents,
     refetch,
   } = useRealtimeData();
 
@@ -49,6 +51,8 @@ const Index = () => {
             onStop={stopSimulation}
             onSingleEvent={simulateEvent}
             onRefresh={refetch}
+            onClearEvents={clearAllEvents}
+            onBulkEvents={simulateBulkEvents}
           />
         </div>
 
