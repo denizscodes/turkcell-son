@@ -1,12 +1,13 @@
 import { Users, Activity, AlertTriangle, Zap, Wifi, CreditCard, Clock } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatCard } from '@/components/dashboard/StatCard';
-import { RulesPanel } from '@/components/dashboard/RulesPanel';
 import { SimulationControls } from '@/components/dashboard/SimulationControls';
 import { LiveEventsFeed } from '@/components/dashboard/LiveEventsFeed';
 import { LiveUserStateTable } from '@/components/dashboard/LiveUserStateTable';
 import { LiveDecisionsLog } from '@/components/dashboard/LiveDecisionsLog';
 import { LiveActionsOverview } from '@/components/dashboard/LiveActionsOverview';
+import { RulesManagement } from '@/components/dashboard/RulesManagement';
+import { AnalyticsCharts } from '@/components/dashboard/AnalyticsCharts';
 import { useRealtimeData } from '@/hooks/useRealtimeData';
 
 const Index = () => {
@@ -119,11 +120,16 @@ const Index = () => {
           </div>
         </div>
 
+        {/* Analytics Charts - Full Width */}
+        <div className="mb-6">
+          <AnalyticsCharts events={events} actions={actions} userStates={userStates} />
+        </div>
+
         {/* Bottom Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Rules Panel */}
+          {/* Rules Management */}
           <div className="lg:col-span-1">
-            <RulesPanel />
+            <RulesManagement rules={rules} onRuleChange={refetch} />
           </div>
           
           {/* Decisions Log */}
